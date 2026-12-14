@@ -113,9 +113,10 @@ pub fn tokenizer() -> impl Parser<char, Vec<Spanned<Token>>, Error = Simple<char
         .collect::<String>()
         .map(Token::LocalName);
 
-    // A parser for global variables
+    // Global names can also contain hyphens, as in generated pipeline function names.
+    let global_tail = (just(':').repeated().then(ident_char.or(just('-')))).repeated();
     let global = just('@')
-        .chain::<char, _, _>(ident_tail)
+        .chain::<char, _, _>(global_tail)
         .collect::<String>()
         .map(Token::GlobalName);
 
@@ -205,6 +206,12 @@ fn test_tokenizer() {
     assert_eq!(
         tokens_only("@abc::def_foo"),
         Ok(Vec::from([Token::GlobalName("@abc::def_foo".to_string())]))
+    );
+    assert_eq!(
+        tokens_only("@pipeline_scan-native_join-inner"),
+        Ok(Vec::from([Token::GlobalName(
+            "@pipeline_scan-native_join-inner".to_string()
+        )]))
     );
 
     // Debug ref

@@ -412,6 +412,7 @@ pub fn parser() -> impl Parser<Token, Vec<Statement>, Error = Simple<Token>> + C
         .then_ignore(just(Token::Ident("depends".to_string())))
         .then_ignore(just(Token::Ident("on".to_string())))
         .then(global_name.separated_by(just(Token::Punctuation(','))))
+        .then_ignore(just(Token::Punctuation(';')).or_not())
         .map(|(dependent, dependencies)| Statement::FuncDependencies {
             dependent,
             dependencies,
@@ -719,19 +720,24 @@ fn test_parse_basicblock_refs() {
 
 #[test]
 fn test_parse_func_dependencies() {
-    let res = parse_from_str("@foo depends on @bar, @baz");
-    assert_eq!(res.errors, []);
-    match &res.stmts[..] {
-        [Statement::FuncDependencies {
-            dependent,
-            dependencies,
-        }] => {
-            assert_eq!(dependent.0, "@foo");
-            assert_eq!(dependencies.len(), 2);
-            assert_eq!(dependencies[0].0, "@bar");
-            assert_eq!(dependencies[1].0, "@baz");
+    for input in [
+        "@foo depends on @bar, @baz",
+        "@foo depends on @bar, @baz;\n",
+    ] {
+        let res = parse_from_str(input);
+        assert_eq!(res.errors, []);
+        match &res.stmts[..] {
+            [Statement::FuncDependencies {
+                dependent,
+                dependencies,
+            }] => {
+                assert_eq!(dependent.0, "@foo");
+                assert_eq!(dependencies.len(), 2);
+                assert_eq!(dependencies[0].0, "@bar");
+                assert_eq!(dependencies[1].0, "@baz");
+            }
+            _ => panic!("Unexpected parse {:?}", res.stmts),
         }
-        _ => panic!("Unexpected parse {:?}", res.stmts),
     }
 }
 
